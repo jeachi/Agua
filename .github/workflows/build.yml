@@ -14,7 +14,8 @@ jobs:
         with:
           node-version: 20
       - run: |
-          unzip -o agua.zip
+                    unzip -o agua.zip
+          sed -i 's/"vendor"/"vender"/' agua/app.json
           npm install -g @zeppos/zeus-cli@1.9.3
           cd agua && zeus build
       - run: |
