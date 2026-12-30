@@ -1,0 +1,35 @@
+name: Compilar Agua
+on:
+  workflow_dispatch:
+  push:
+    paths: ['agua.zip', '.github/workflows/build.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: |
+          unzip -o agua.zip
+          npm install -g @zeppos/zeus-cli@1.9.3
+          cd agua && zeus build
+      - run: |
+          pip install "qrcode[pil]==8.2"
+          python - <<'PY'
+          import glob, os, zipfile, qrcode
+          z = zipfile.ZipFile(glob.glob('agua/dist/*.zab')[0])
+          name = [n for n in z.namelist() if n.endswith('.zpk')][0]
+          os.makedirs('salida', exist_ok=True)
+          open('salida/agua.zpk', 'wb').write(z.read(name))
+          url = 'zpkd1://raw.githubusercontent.com/%s/%s/salida/agua.zpk' % (os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_REF_NAME'])
+          qrcode.make(url).save('salida/qr.png')
+          PY
+          git config user.name bot
+          git config user.email bot@users.noreply.github.com
+          git add salida
+          git commit -m "QR listo" || exit 0
+          git push
