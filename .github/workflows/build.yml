@@ -21,11 +21,24 @@ jobs:
       - run: |
           pip install "qrcode[pil]==8.2"
           python - <<'PY'
-          import glob, os, zipfile, qrcode
+          import glob, io, json, os, zipfile, qrcode
+          def preview(data):
+              out = io.BytesIO()
+              with zipfile.ZipFile(io.BytesIO(data)) as src, zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as dst:
+                  for i in src.infolist():
+                      b = src.read(i)
+                      if i.filename.endswith('.zip'):
+                          b = preview(b)
+                      elif i.filename == 'app.json':
+                          j = json.loads(b)
+                          j.setdefault('packageInfo', {}).update(mode='preview', expiredTime=2147483647)
+                          b = json.dumps(j).encode()
+                      dst.writestr(i, b)
+              return out.getvalue()
           z = zipfile.ZipFile(glob.glob('agua/dist/*.zab')[0])
           name = [n for n in z.namelist() if n.endswith('.zpk')][0]
           os.makedirs('salida', exist_ok=True)
-          open('salida/agua.zpk', 'wb').write(z.read(name))
+          open('salida/agua.zpk', 'wb').write(preview(z.read(name)))
           url = 'zpkd1://raw.githubusercontent.com/%s/%s/salida/agua.zpk' % (os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_REF_NAME'])
           qrcode.make(url).save('salida/qr.png')
           PY
